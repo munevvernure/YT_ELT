@@ -1,5 +1,7 @@
 import os
+import json
 import requests
+from datetime import date
 from dotenv import load_dotenv
 
 load_dotenv(dotenv_path="./.env")
@@ -7,6 +9,7 @@ load_dotenv(dotenv_path="./.env")
 API_KEY = os.getenv("API_KEY")
 CHANNEL_HANDLE = "TameImpala"
 maxResults = 50
+
 
 def get_playlist_id():
     url = f"https://youtube.googleapis.com/youtube/v3/channels?part=contentDetails&forHandle={CHANNEL_HANDLE}&key={API_KEY}"    
@@ -55,14 +58,12 @@ def get_video_ids(playlistId):
         raise e
 
 
-
 def extract_video_data(video_ids):
     extracted_data = []
 
     def batch_list(video_id_list, batch_size):
-        for video_id in range(0,len(video_id_list), batch_size):
-            yield video_id_list[video_id: video_id + batch_size]
-
+        for i in range(0, len(video_id_list), batch_size):
+            yield video_id_list[i : i + batch_size]
 
     try: 
         for batch in batch_list(video_ids, maxResults):
@@ -75,7 +76,7 @@ def extract_video_data(video_ids):
 
             data = response.json()
 
-            for item in data.get('items' ,[]):
+            for item in data.get('items', []):
                 video_id = item['id']
                 snippet = item['snippet']
                 contentDetails = item['contentDetails']
@@ -83,23 +84,34 @@ def extract_video_data(video_ids):
 
                 video_data = {
                     "video_id": video_id,
-                    "title":snippet['title'],
-                    "publishedAt":snippet['publishedAt'],
-                    "duration":contentDetails['duration'],
-                    "viewCount":statistics.get('viewCount', None),
-                    "likeCount":statistics.get('likeCount', None),
-                    "commentCount":statistics.get('commentCount', None),
+                    "title": snippet['title'],
+                    "publishedAt": snippet['publishedAt'],
+                    "duration": contentDetails['duration'],
+                    "viewCount": statistics.get('viewCount', None),
+                    "likeCount": statistics.get('likeCount', None),
+                    "commentCount": statistics.get('commentCount', None),
                 }
 
                 extracted_data.append(video_data)
+                
         return extracted_data
 
     except requests.exceptions.RequestException as e:
         raise e
 
 
+def save_to_json(extracted_data):
+    os.makedirs("./data", exist_ok=True)
+    file_path = f"./data/YT_data_{date.today()}.json"
+
+    with open(file_path, "w", encoding="utf-8") as json_outfile:
+        json.dump(extracted_data, json_outfile, indent=4, ensure_ascii=False)
+    
+    print(f"Veri başarıyla kaydedildi: {file_path}")
+
+
 if __name__ == "__main__":
     playlist_id = get_playlist_id()
     video_ids = get_video_ids(playlist_id)
-    print(extract_video_data(video_ids))
-    
+    video_data = extract_video_data(video_ids)
+    save_to_json(video_data)
