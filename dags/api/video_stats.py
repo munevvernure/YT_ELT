@@ -2,15 +2,17 @@ import os
 import json
 import requests
 from datetime import date
-from dotenv import load_dotenv
+#from dotenv import load_dotenv
+from airflow.decorators import task
+from airflow.models import Variable
 
-load_dotenv(dotenv_path="./.env")
+#load_dotenv(dotenv_path="./.env")
 
-API_KEY = os.getenv("API_KEY")
-CHANNEL_HANDLE = "TameImpala"
+API_KEY = Variable.get("API_KEY")
+CHANNEL_HANDLE = Variable.get("CHANNEL_HANDLE")
 maxResults = 50
 
-
+@task
 def get_playlist_id():
     url = f"https://youtube.googleapis.com/youtube/v3/channels?part=contentDetails&forHandle={CHANNEL_HANDLE}&key={API_KEY}"    
     try:
@@ -25,7 +27,7 @@ def get_playlist_id():
     except requests.exceptions.RequestException as e:
         raise e 
 
-
+@task
 def get_video_ids(playlistId):
     video_ids = []
     pageToken = None
@@ -57,7 +59,7 @@ def get_video_ids(playlistId):
     except requests.exceptions.RequestException as e:
         raise e
 
-
+@task
 def extract_video_data(video_ids):
     extracted_data = []
 
@@ -99,7 +101,7 @@ def extract_video_data(video_ids):
     except requests.exceptions.RequestException as e:
         raise e
 
-
+@task
 def save_to_json(extracted_data):
     os.makedirs("./data", exist_ok=True)
     file_path = f"./data/YT_data_{date.today()}.json"
