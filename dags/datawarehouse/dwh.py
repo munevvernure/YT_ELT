@@ -1,10 +1,15 @@
-from datawarehouse.data_utils import get_conn_cursor, close_conn_cursor, create_schema, create_table, get_video_ids
-from datawarehouse.data_loading import load_data
-from datawarehouse.data_modification import insert_rows, update_rows, delete_rows
-from datawarehouse.data_transformation import transform_data
-
 import logging
 from airflow.decorators import task
+from datawarehouse.data_loading import load_data
+from datawarehouse.data_modification import delete_rows, insert_rows, update_rows
+from datawarehouse.data_transformation import transform_data
+from datawarehouse.data_utils import (
+    close_conn_cursor,
+    create_schema,
+    create_table,
+    get_conn_cursor,
+    get_video_ids,
+)
 
 logger = logging.getLogger(__name__)
 table = 'yt_api'
@@ -17,12 +22,12 @@ def staging_table():
     try:
         conn, cur = get_conn_cursor()
 
-        YT_data=load_data()
+        YT_data = load_data()
 
         create_schema(schema)
         create_table(schema)
 
-        table_ids = get_video_ids(cur,schema)
+        table_ids = get_video_ids(cur, schema)
 
         for row in YT_data:
             if len(table_ids) == 0:
@@ -34,11 +39,10 @@ def staging_table():
                     insert_rows(cur, conn, schema, row)
         
         ids_in_json = {row['video_id'] for row in YT_data}
-
         ids_to_delete = set(table_ids) - ids_in_json
 
         if ids_to_delete:
-            delete_rows(cur,conn,schema,ids_to_delete)
+            delete_rows(cur, conn, schema, ids_to_delete)
         logger.info(f"{schema} table update completed")
 
     except Exception as e:
@@ -47,7 +51,7 @@ def staging_table():
 
     finally:
         if conn and cur:
-            close_conn_cursor(conn,cur)
+            close_conn_cursor(conn, cur)
 
 @task
 def core_table():
@@ -55,45 +59,45 @@ def core_table():
     conn, cur = None, None
 
     try:
-        conn,cur = get_conn_cursor()
+        conn, cur = get_conn_cursor()
 
         create_schema(schema)
         create_table(schema)
 
-        table_ids = get_video_ids(cur,schema)
-
+        table_ids = get_video_ids(cur, schema)
         current_video_ids = set()
 
         cur.execute(f"SELECT * FROM staging.{table};")
         rows = cur.fetchall()
 
         for row in rows:
-            current_video_ids.add(row['video_id'])
+            current_video_ids.add(row['Video_ID'])
+            transformed_row = transform_data(row)
 
-            if len(video_ids) == 0:
-                transformed_row = transform_data(row)
-                insert_rows(cur,conn, schema,transformed_row)
+            
+            if len(table_ids) == 0:
+                insert_rows(cur, conn, schema, transformed_row)
             else:
-                transformed_row = transform_data(row)
-
-                if transformed_row["Video_ID"] in table_ids:
-                    update_rows(cur,conn,schema,transformed_row)
+               
+                target_id = transformed_row.get("Video_ID") or transformed_row.get("video_id")
+                if target_id in table_ids:
+                    update_rows(cur, conn, schema, transformed_row)
                 else:
-                   insert_rows(cur,conn,schema,transformed_row)
+                    insert_rows(cur, conn, schema, transformed_row)
         
         ids_to_delete = set(table_ids) - current_video_ids
 
         if ids_to_delete:
-            delete_rows(cur,conn,schema,ids_to_delete)
+            delete_rows(cur, conn, schema, ids_to_delete)
         
-        logger.info(f"{chema} table update completed")
+        
+        logger.info(f"{schema} table update completed")
 
-        except Exception as e:
-            #log any exceptions that occur
-            logger.error(f"An error occurred during the update of {schema} table: {e}")
-            raise e
+    except Exception as e:
+        logger.error(f"An error occurred during the update of {schema} table: {e}")
+        raise e
         
-        finally:
-            # Ensure the connection and cursor are closed 
-            if conn and cur:
-                close_conn_cursor(conn,cur)
+    finally:
+        
+        if conn and cur:
+            close_conn_cursor(conn, cur)

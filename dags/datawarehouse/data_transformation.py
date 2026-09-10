@@ -1,8 +1,10 @@
 from datetime import timedelta
+from datetime import datetime
+
 def parse_duration(duration_str):
     duration_str = duration_str.replace('P', '').replace('T', '')
 
-    components = {'D', 'H', 'M', 'S'}
+    components = ['D', 'H', 'M', 'S']
     values = {'D': 0, 'H': 0, 'M': 0, 'S': 0}
 
     for component in components:
