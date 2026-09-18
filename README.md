@@ -12,7 +12,7 @@ This project is built to automate the extraction of YouTube metrics, ensure data
 - **Data Quality:** Soda Core (`soda-core-postgres`)
 - **Language:** Python 3.10
 
-## ⚙️ How It Works
+##  How It Works
 
 The pipeline is fully automated via Apache Airflow and runs as a sequence of three main DAGs (Directed Acyclic Graphs):
 
